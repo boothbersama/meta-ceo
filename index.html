@@ -1,1 +1,264 @@
 
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SEO Intelligence Scanner</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #101827;
+  color: #f1f5f9;
+  font-family: Arial, sans-serif;
+  padding: 18px;
+}
+
+.container {
+  max-width: 850px;
+  margin: auto;
+}
+
+h1 {
+  color: #e9c878;
+}
+
+.card {
+  background: #1c293b;
+  border: 1px solid #35445b;
+  padding: 17px;
+  border-radius: 12px;
+  margin-bottom: 16px;
+}
+
+textarea {
+  width: 100%;
+  min-height: 150px;
+  background: #101827;
+  color: white;
+  border: 1px solid #53647c;
+  padding: 12px;
+  border-radius: 8px;
+}
+
+button {
+  background: #d7b65d;
+  color: #101827;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 8px;
+  font-weight: bold;
+  margin-top: 12px;
+  cursor: pointer;
+}
+
+.result {
+  padding: 12px;
+  background: #101827;
+  border-radius: 8px;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+
+.keyword {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px;
+  border-bottom: 1px solid #35445b;
+  gap: 12px;
+}
+
+small {
+  color: #aab7c8;
+}
+
+input {
+  max-width: 100%;
+  margin: 8px 0;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>SEO Intelligence</h1>
+<p>Meta & Keyword Opportunity Scanner</p>
+
+<div class="card">
+<h3>01. Masukkan HTML</h3>
+
+<p><small>Tempel kode HTML atau unggah file HTML.</small></p>
+
+<input type="file" id="htmlFile" accept=".html,.htm,text/html">
+
+<textarea id="htmlInput"
+placeholder="Tempel kode HTML website di sini..."></textarea>
+
+<button onclick="analyzeHTML()">
+ANALISIS HTML
+</button>
+</div>
+
+<div class="card">
+<h3>02. Meta SEO</h3>
+<div id="metaResult" class="result">
+Belum ada data.
+</div>
+</div>
+
+<div class="card">
+<h3>03. Keyword Dominan</h3>
+<div id="keywordResult" class="result">
+Belum ada data.
+</div>
+</div>
+
+<div class="card">
+<h3>04. Peluang Produk</h3>
+<div id="productResult" class="result">
+Belum ada data.
+</div>
+</div>
+
+</div>
+
+<script>
+const htmlFile = document.getElementById("htmlFile");
+
+htmlFile.addEventListener("change", function(e) {
+  const file = e.target.files[0];
+
+  if (!file) return;
+
+  const reader = new FileReader();
+
+  reader.onload = function() {
+    document.getElementById("htmlInput").value =
+      reader.result;
+  };
+
+  reader.readAsText(file);
+});
+
+function analyzeHTML() {
+
+  const source = document.getElementById("htmlInput").value;
+
+  if (!source.trim()) {
+    alert("Masukkan HTML terlebih dahulu!");
+    return;
+  }
+
+  const parser = new DOMParser();
+
+  const doc = parser.parseFromString(source, "text/html");
+
+  // META EXTRACTION
+
+  const title = doc.querySelector("title")?.textContent || "-";
+
+  const description =
+    doc.querySelector('meta[name="description"]')
+    ?.content || "-";
+
+  const keywords =
+    doc.querySelector('meta[name="keywords"]')
+    ?.content || "-";
+
+  const h1 = [...doc.querySelectorAll("h1")]
+    .map(el => el.textContent.trim())
+    .filter(Boolean);
+
+  const ogTitle =
+    doc.querySelector('meta[property="og:title"]')
+    ?.content || "-";
+
+  document.getElementById("metaResult").innerHTML = `
+    <b>Title:</b> ${escapeHTML(title)}<br><br>
+    <b>Description:</b> ${escapeHTML(description)}<br><br>
+    <b>Keywords:</b> ${escapeHTML(keywords)}<br><br>
+    <b>OG Title:</b> ${escapeHTML(ogTitle)}<br><br>
+    <b>H1:</b> ${h1.map(escapeHTML).join(", ") || "-"}
+  `;
+
+  // KEYWORD ANALYSIS
+
+  const stopwords = [
+    "yang","dan","di","ke","dari","untuk",
+    "dengan","ini","itu","atau","pada","adalah",
+    "dalam","akan","juga","tidak","ada","lebih",
+    "cara","bisa","dapat","oleh","sebagai",
+    "the","and","for","with","from","this"
+  ];
+
+  const content = doc.body?.innerText || "";
+
+  const words = content.toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter(word =>
+      word.length > 3 && !stopwords.includes(word)
+    );
+
+  const frequency = {};
+
+  words.forEach(word => {
+    frequency[word] = (frequency[word] || 0) + 1;
+  });
+
+  const sorted = Object.entries(frequency)
+    .sort((a,b) => b[1] - a[1])
+    .slice(0,15);
+
+  document.getElementById("keywordResult").innerHTML =
+    sorted.map(([word,count]) => `
+      <div class="keyword">
+        <span>${escapeHTML(word)}</span>
+        <b>${count} kali</b>
+      </div>
+    `).join("") || "Tidak ditemukan keyword.";
+
+  // SIMPLE PRODUCT OPPORTUNITY
+
+  const buyingWords = [
+    "harga","jual","beli","produk","murah",
+    "supplier","distributor","grosir",
+    "alat","mesin","peralatan"
+  ];
+
+  const opportunities = sorted.filter(([word]) =>
+    buyingWords.includes(word)
+  );
+
+  document.getElementById("productResult").innerHTML =
+    opportunities.length
+    ? opportunities.map(([word,count]) =>
+        `<div class="keyword">
+          <span>${escapeHTML(word)}</span>
+          <b>${count} kali</b>
+        </div>`
+      ).join("")
+    : "Belum ditemukan sinyal kata komersial yang cukup.";
+
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+</script>
+
+</body>
+</html>
+
